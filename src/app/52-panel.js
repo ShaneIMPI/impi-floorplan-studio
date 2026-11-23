@@ -254,7 +254,7 @@ function act(a){
  else if(a==='clrissue'){S.issues=[];draw();renderPanel()}
  else if(a==='pdf')exportSheet('pdf');else if(a==='png')exportSheet('png');else if(a==='dxf')exportDxf();else if(a==='adddxf')importDxf();
  else if(a==='save')saveProject();else if(a==='open')openProject();
- else if(a==='clogin')cloudAuth('login');else if(a==='csetup')cloudAuth('setup');else if(a==='clogout')cloudLogout();else if(a==='csave')cloudSave();else if(a==='copen')cloudOpen();else if(a==='crevs')cloudRevs();else if(a==='cuser')cloudUser();
+ else if(a==='clogin')cloudAuth('login');else if(a==='csetup')cloudAuth('setup');else if(a==='clogout')cloudLogout();else if(a==='csave')cloudSave();else if(a==='copen')cloudOpen();else if(a==='crevs')cloudRevs();else if(a==='cuser')cloudUser();else if(a==='cresetpw')cloudResetPw();
  else if(a==='clearp'){if(S.clrArm!=='p'){armClear('p');return}S.clrArm=null;clearProject()}
  else if(a==='clearev'){if(S.clrArm!=='e'){armClear('e');return}S.clrArm=null;venueNewEvent();toast('Event cleared, venue kept');renderPanel()}
  else if(a==='newp'){ask('Start a new plan?',[{l:'Type YES to clear the current plan and images',v:''}],function(v){if(v[0].trim().toUpperCase()==='YES'){snapH();S.objs=[];S.layers=[];S.sel=null;S.issues=[];S.meta.only=null;S.meta.layouts=[];S.meta.evac=false;syncEvac();renderViewSel();S.cloud.planId=null;S.cloud.rev=null;changed(true);fitAll()}},'Clear')}

@@ -61,6 +61,17 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true });
     }
 
+    if (b.action === 'resetPassword') {
+      if (me.role !== 'admin') return send(res, 403, { error: 'Admins only' });
+      const email = String(b.email || '').trim().toLowerCase();
+      if (String(b.password || '').length < 10) return send(res, 400, { error: 'New password must be at least 10 characters' });
+      const [u] = await sql`select id from users where email = ${email}`;
+      if (!u) return send(res, 404, { error: 'No account with that email' });
+      const hash = await bcrypt.hash(String(b.password), 10);
+      await sql`update users set pw_hash = ${hash} where id = ${u.id}`;
+      return send(res, 200, { ok: true });
+    }
+
     if (b.action === 'password') {
       const [u] = await sql`select * from users where id = ${me.id}`;
       if (!u || !(await bcrypt.compare(String(b.current || ''), u.pw_hash))) return send(res, 401, { error: 'Current password is wrong' });

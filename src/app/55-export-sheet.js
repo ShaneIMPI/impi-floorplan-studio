@@ -67,23 +67,48 @@ async function renderSheet(){
  var note='All dimensions in metres. Scale applies only when printed at '+m.paper+' at 100%; otherwise use the scale bar. Indicative layout for approval purposes: verify on site before setting out.'+(m.showFront!==false?' Orange edge = front of the structure.':'')+(m.evac?' Evacuation routes are indicative (shortest clear walking path to the nearest exit): confirm exit widths, travel distances and capacity against the approved event safety plan.':'')+(sat?' Aerial imagery © Google and/or third parties.':'');
  c.font=fontStr(mm(2.2*kk),false);var noteL=wrapText(c,note,mm(pw-8)).slice(0,7);
  var bottomH=Math.max(16*kk,(noteL.length*3.1+10)*kk),avail=(P.h-M-FH)-bottomH-y-1.5*kk,LD=legendData();
- /* legend: biggest readable text that fits; each name wraps onto up to two lines, one or two balanced columns */
- var lay=null,ibL=6*kk;
- function tryLay(fs,cc,force){var nsz=fs*kk,cw=(pw-6)/cc,ml=1,hs=[],ls=[],qs=[];
-  LD.forEach(function(e){c.font=fontStr(mm(nsz),true);var qw=c.measureText(e.q).width/ppm,tw=cw-ibL*.78-4-qw-2.5;if(tw<10*kk){ml=9;qs.push(qw);ls.push([e.name]);hs.push(0);return}
-   c.font=fontStr(mm(nsz),false);var l=wrapText(c,e.name,mm(tw));if(l.length>2){if(!force)ml=9;else{l=l.slice(0,2);var s=l[1];while(c.measureText(s+'…').width>mm(tw)&&s.length>2)s=s.slice(0,-1);l[1]=s+'…'}}
-   ml=Math.max(ml,l.length);qs.push(qw);ls.push(l);hs.push(Math.max(nsz*1.2+1.5*kk,l.length*nsz*1.2+1.8*kk))});
-  if(ml>2&&!force)return null;var tot=hs.reduce(function(a,v){return a+v},0),split=hs.length,best=tot;
-  if(cc===2){best=1e9;var acc=0;for(var i=0;i<=hs.length;i++){var hh=Math.max(acc,tot-acc);if(hh<best){best=hh;split=i}acc+=hs[i]||0}}
-  if(!force&&best>avail)return null;return {nsz:nsz,cc:cc,cw:cw,hs:hs,ls:ls,split:split,H:best}}
- for(var fs0=3.8;fs0>=2.3&&!lay;fs0-=.1)for(var cc0=1;cc0<=2&&!lay;cc0++)lay=tryLay(fs0,cc0,false);
- if(!lay)lay=tryLay(2.3,2,true);
- if(lay&&LD.length){var yc=[y,y],ibU=Math.min(ibL,Math.min.apply(null,lay.hs)-.8*kk);
-  LD.forEach(function(e,i){var col=lay.cc===2&&i>=lay.split?1:0,ex=px0+3+col*lay.cw,ey=yc[col],h=lay.hs[i],mid=ey+h/2,ib=ibU;yc[col]+=h;
-   var sv2=R;iconDraw(c,e,mm(ex+ibL/2+.5),mm(mid),mm(ib),ppm*0.2646*kk*.7);R=sv2;
-   var ln=lay.ls[i],nl2=ln.length;ln.forEach(function(s,j){T(s,ex+ibL+2.5,mid+(j-(nl2-1)/2)*lay.nsz*1.2+lay.nsz*.34,lay.nsz)});
-   T(e.q,ex+lay.cw-2,mid+lay.nsz*.34,lay.nsz,{align:'right',bold:true,col:'#22313d'});
-   var nxt=lay.cc===2&&i===lay.split-1?false:(i<LD.length-1);if(nxt)line(ex,ey+h,ex+lay.cw-3,ey+h,.1,SOFT)})}
+ /* legend: biggest readable text that fits; up to 3 balanced columns, split kept contiguous (so categories stay grouped).
+    If even the smallest font / most columns can't fit everything, the list is trimmed and a "+N more" line is
+    shown instead of letting rows spill into the note/footer below. */
+ var lay=null,ibL=6*kk,dropped=0;
+ function measureFor(fs,cc,list,force){var nsz=fs*kk,cw=(pw-6)/cc,ml=1,hs=[],ls=[],qb=[];
+  list.forEach(function(e){c.font=fontStr(mm(nsz),true);var qw=c.measureText(e.q).width/ppm,twIn=cw-ibL*.78-4-qw-2.5,twFull=cw-ibL*.78-4-2.5;
+   c.font=fontStr(mm(nsz),false);
+   if(twIn>=10*kk){
+    var l=wrapText(c,e.name,mm(twIn));if(l.length>2){if(!force)ml=9;else{l=l.slice(0,2);var s=l[1];while(c.measureText(s+'…').width>mm(twIn)&&s.length>2)s=s.slice(0,-1);l[1]=s+'…'}}
+    ml=Math.max(ml,l.length);ls.push(l);qb.push(false);hs.push(Math.max(nsz*1.2+1.5*kk,l.length*nsz*1.2+1.8*kk))
+   }else{
+    /* not enough room beside the quantity at this column width: wrap the name across the full column
+       and put the quantity on its own line underneath, instead of letting the two collide */
+    var l2=wrapText(c,e.name,mm(twFull));if(l2.length>2){if(!force)ml=9;else{l2=l2.slice(0,2);var s2=l2[1];while(c.measureText(s2+'…').width>mm(twFull)&&s2.length>2)s2=s2.slice(0,-1);l2[1]=s2+'…'}}
+    ml=Math.max(ml,l2.length+1);ls.push(l2);qb.push(true);hs.push((l2.length+1)*nsz*1.2+1.8*kk)
+   }});
+  return {nsz:nsz,cw:cw,ml:ml,hs:hs,ls:ls,qb:qb}}
+ function splitCols(hs,cc){var n=hs.length,pre=[0],i;for(i=0;i<n;i++)pre.push(pre[i]+hs[i]);
+  if(cc===1)return {splits:[],H:pre[n]};
+  if(cc===2){var sa=n,bh=pre[n];for(i=0;i<=n;i++){var h=Math.max(pre[i],pre[n]-pre[i]);if(h<bh){bh=h;sa=i}}return {splits:[sa],H:bh}}
+  var bh=pre[n],s1=0,s2=n,a,b;for(a=0;a<=n;a++)for(b=a;b<=n;b++){var h=Math.max(pre[a],pre[b]-pre[a],pre[n]-pre[b]);if(h<bh){bh=h;s1=a;s2=b}}
+  return {splits:[s1,s2],H:bh}}
+ function tryLay(fs,cc,list,force){var ms=measureFor(fs,cc,list,force);if(ms.ml>2&&!force)return null;
+  var sp=splitCols(ms.hs,cc);if(!force&&sp.H>avail)return null;
+  return {nsz:ms.nsz,cc:cc,cw:ms.cw,hs:ms.hs,ls:ms.ls,qb:ms.qb,splits:sp.splits,H:sp.H}}
+ for(var fs0=3.8;fs0>=1.5&&!lay;fs0-=.1)for(var cc0=1;cc0<=3&&!lay;cc0++)lay=tryLay(fs0,cc0,LD,false);
+ var LD2=LD;
+ if(!lay){lay=tryLay(1.5,3,LD2,true);
+  while(lay&&lay.H>avail&&LD2.length>4){LD2=LD2.slice(0,-1);dropped++;lay=tryLay(1.5,3,LD2,true)}}
+ if(lay&&LD2.length){var yc=[y,y,y],bounds=[0].concat(lay.splits).concat([LD2.length]),ibU=Math.min(ibL,Math.min.apply(null,lay.hs)-.8*kk);
+  c.save();c.beginPath();c.rect(mm(px0),mm(y),mm(pw),mm(avail));c.clip();
+  for(var ci=0;ci<lay.cc;ci++){var from=bounds[ci],to=bounds[ci+1],ex=px0+3+ci*lay.cw;
+   for(var i=from;i<to;i++){var e=LD2[i],h=lay.hs[i],ey=yc[ci],mid=ey+h/2;yc[ci]+=h;
+    var sv2=R;iconDraw(c,e,mm(ex+ibL/2+.5),mm(mid),mm(ibU),ppm*0.2646*kk*.7);R=sv2;
+    var ln=lay.ls[i],qb=lay.qb[i],nl2=ln.length+(qb?1:0);
+    ln.forEach(function(s,j){T(s,ex+ibL+2.5,mid+(j-(nl2-1)/2)*lay.nsz*1.2+lay.nsz*.34,lay.nsz)});
+    if(qb)T(e.q,ex+lay.cw-2,mid+(ln.length-(nl2-1)/2)*lay.nsz*1.2+lay.nsz*.34,lay.nsz,{align:'right',bold:true,col:'#22313d'});
+    else T(e.q,ex+lay.cw-2,mid+lay.nsz*.34,lay.nsz,{align:'right',bold:true,col:'#22313d'});
+    if(i<to-1)line(ex,ey,ex+lay.cw-3,ey,.1,SOFT)}}
+  c.restore();
+  if(dropped){var mci=0;for(var k4=1;k4<lay.cc;k4++)if(yc[k4]<yc[mci])mci=k4;
+   T('+'+dropped+' more item'+(dropped>1?'s':'')+' — full list in the app',px0+3+mci*lay.cw,Math.min(yc[mci]+lay.nsz*1.1,y+avail-1*kk),Math.max(1.8*kk,lay.nsz*.85),{col:'#5b6b78'})}}
  var by=P.h-M-FH-bottomH;line(px0,by,px1,by,.4);
  c.font=fontStr(mm(2.2*kk),false);
  c.fillStyle='#33444f';noteL.forEach(function(s,i){c.textAlign='left';c.textBaseline='alphabetic';c.fillText(s,mm(px0+4),mm(by+5*kk+i*3.1*kk))});

@@ -19,7 +19,7 @@ function cloudHTML(){
  if(c.needsSetup)return h+'<p class="note">First run: create the administrator account.</p><div class="btns"><button class="btn sm pri" data-act="csetup">Create admin account</button></div>';
  if(!c.user)return h+'<div class="btns"><button class="btn sm pri" data-act="clogin">Sign in</button></div>';
  h+='<p class="note">Signed in as <b>'+esc(c.user.name)+'</b>'+(c.planId?' · cloud plan open'+(c.rev?', revision #'+c.rev:''):' · not saved to the cloud yet')+'</p>';
- h+='<div class="btns"><button class="btn sm pri" data-act="csave">Save to cloud</button><button class="btn sm" data-act="copen">Open from cloud</button>'+(c.planId?'<button class="btn sm" data-act="crevs">Revisions</button>':'')+(c.user.role==='admin'?'<button class="btn sm" data-act="cuser">Add team member</button>':'')+'<button class="btn sm" data-act="clogout">Sign out</button></div>';
+ h+='<div class="btns"><button class="btn sm pri" data-act="csave">Save to cloud</button><button class="btn sm" data-act="copen">Open from cloud</button>'+(c.planId?'<button class="btn sm" data-act="crevs">Revisions</button>':'')+(c.user.role==='admin'?'<button class="btn sm" data-act="cuser">Add team member</button><button class="btn sm" data-act="cresetpw">Reset a team member’s password</button>':'')+'<button class="btn sm" data-act="clogout">Sign out</button></div>';
  return h;
 }
 function cloudAuth(kind){
@@ -34,6 +34,11 @@ function cloudUser(){
  ask('Add team member',[{l:'Name',v:''},{l:'Email',v:'',type:'email'},{l:'Temporary password (min 10 characters)',v:'',type:'password'}],async function(v){
   try{await api('/api/auth',{method:'POST',json:{action:'createUser',name:v[0],email:v[1],password:v[2]}});toast('Team member added')}catch(e){toast(e.message,4500)}
  },'Add');
+}
+function cloudResetPw(){
+ ask('Reset a team member’s password',[{l:'Their email',v:'',type:'email'},{l:'New temporary password (min 10 characters)',v:'',type:'password'}],async function(v){
+  try{await api('/api/auth',{method:'POST',json:{action:'resetPassword',email:v[0],password:v[1]}});toast('Password reset — tell them the new password so they can sign in, then change it from the Sheet tab')}catch(e){toast(e.message,4500)}
+ },'Reset');
 }
 async function cloudLogout(){try{await api('/api/auth',{method:'POST',json:{action:'logout'}})}catch(e){}S.cloud.user=null;S.cloud.planId=null;S.cloud.rev=null;location.href='/'}
 function layerBlob(L,sc){var jq=L.kind==='plan'?.92:.82;return new Promise(function(res){var cn=document.createElement('canvas');cn.width=Math.round(L.img.width*sc);cn.height=Math.round(L.img.height*sc);var c=cn.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cn.width,cn.height);c.drawImage(L.img,0,0,cn.width,cn.height);cn.toBlob(res,'image/jpeg',jq)})}
